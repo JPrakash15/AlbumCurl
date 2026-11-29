@@ -14,6 +14,7 @@
     "jsqr": "^1.4.0",
     "lucide-react": "^0.439.0",
     "page-flip": "^2.0.7",
+    "pdfjs-dist": "^3.11.174",
     "qrcode": "^1.5.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

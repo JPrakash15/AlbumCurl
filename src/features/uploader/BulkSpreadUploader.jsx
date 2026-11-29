@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
-import { UploadCloud, CheckCircle, AlertTriangle, Loader2 } from 'lucide-react';
+import { UploadCloud, CheckCircle, AlertTriangle, Loader2, FileText } from 'lucide-react';
 import { detectDimensionsFromPixels } from '../../utils/dimensionCalculator';
+import { extractPagesFromPdf } from '../../utils/pdfExtractor';
 
 /**
  * BulkSpreadUploader
@@ -41,17 +42,44 @@ export function BulkSpreadUploader({ onSpreadsAdded, existingCount = 0 }) {
   };
 
   const processFiles = async (files) => {
-    const validFiles = files.filter((f) => /\.(jpe?g|png|webp)$/i.test(f.name));
-    if (validFiles.length === 0) {
-      alert('Please upload JPEG, PNG, or WebP files.');
+    const rawValidFiles = files.filter((f) => /\.(jpe?g|png|webp|pdf)$/i.test(f.name));
+    if (rawValidFiles.length === 0) {
+      alert('Please upload JPEG, PNG, WebP, or PDF files.');
       return;
     }
 
+    setIsProcessing(true);
+
+    // If PDF files are present, extract their pages into high-res images first
+    const extractedFiles = [];
+    for (const f of rawValidFiles) {
+      if (/\.pdf$/i.test(f.name)) {
+        setProcessingQueue((prev) => [
+          ...prev,
+          { name: `Extracting pages from ${f.name}...`, status: 'processing' },
+        ]);
+        try {
+          const pdfPages = await extractPagesFromPdf(f);
+          extractedFiles.push(...pdfPages);
+        } catch (err) {
+          console.error('Failed to parse PDF:', err);
+          alert(`Could not parse ${f.name}: ${err.message}`);
+        }
+      } else {
+        extractedFiles.push(f);
+      }
+    }
+
+    if (extractedFiles.length === 0) {
+      setIsProcessing(false);
+      return;
+    }
+
+    const validFiles = extractedFiles;
     validFiles.sort((a, b) =>
       a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
     );
 
-    setIsProcessing(true);
     setProcessingQueue(
       validFiles.map((file) => ({
         name: file.name,
@@ -136,6 +164,15 @@ export function BulkSpreadUploader({ onSpreadsAdded, existingCount = 0 }) {
 
   const loadImage = (file) => {
     return new Promise((resolve, reject) => {
+      // If already extracted as dataUrl (e.g. from PDF)
+      if (file && file.dataUrl) {
+        const img = new Image();
+        img.onload = () => resolve({ img, dataUrl: file.dataUrl });
+        img.onerror = () => reject(new Error('Corrupt image or PDF page.'));
+        img.src = file.dataUrl;
+        return;
+      }
+
       const reader = new FileReader();
       reader.onload = (e) => {
         const img = new Image();
@@ -365,7 +402,7 @@ export function BulkSpreadUploader({ onSpreadsAdded, existingCount = 0 }) {
           type="file"
           ref={fileInputRef}
           multiple
-          accept=".jpg,.jpeg,.png,.webp"
+          accept=".jpg,.jpeg,.png,.webp,.pdf,application/pdf"
           style={{ display: 'none' }}
           onChange={handleFileSelect}
         />
@@ -379,7 +416,7 @@ export function BulkSpreadUploader({ onSpreadsAdded, existingCount = 0 }) {
               : 'Upload Individual Pages'}
           </div>
           <div style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)' }}>
-            Drag &amp; drop photos here, or click to browse (JPEG, PNG, WebP)
+            Drag &amp; drop photos or PDF here, or click to browse (JPEG, PNG, WebP, PDF)
           </div>
         </div>
       </div>
