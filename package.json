@@ -1,0 +1,30 @@
+{
+  "name": "digital-wedding-album",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "process-spreads": "node scripts/process-spreads.js",
+    "generate-demo": "node scripts/generate-demo-album.js"
+  },
+  "dependencies": {
+    "jsqr": "^1.4.0",
+    "lucide-react": "^0.439.0",
+    "page-flip": "^2.0.7",
+    "qrcode": "^1.5.3",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-pageflip": "^2.0.3",
+    "react-router-dom": "^6.26.2"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.5",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "sharp": "^0.33.5",
+    "vite": "^5.4.2"
+  }
+}
