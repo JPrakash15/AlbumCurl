@@ -10,7 +10,7 @@ import { detectDimensionsFromPixels } from '../../utils/dimensionCalculator';
  * Optimized with client-side scaling to ensure rapid upload and zero-lag 3D page curl.
  */
 export function BulkSpreadUploader({ onSpreadsAdded, existingCount = 0 }) {
-  const [uploadMode, setUploadMode] = useState('spread'); // 'spread' | 'single'
+  const [uploadMode, setUploadMode] = useState('single'); // 'single' | 'spread'
   const [isDragging, setIsDragging] = useState(false);
   const [processingQueue, setProcessingQueue] = useState([]);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -249,20 +249,40 @@ export function BulkSpreadUploader({ onSpreadsAdded, existingCount = 0 }) {
     const leftPageUrl = leftCanvas.toDataURL('image/jpeg', 0.84);
 
     // Process Right Page
-    let rightPageUrl = leftPageUrl;
+    let rightPageUrl = '';
     let rightW = leftW;
     let rightH = leftH;
+    const rightCanvas = document.createElement('canvas');
+    rightCanvas.width = rightW;
+    rightCanvas.height = rightH;
+    const rightCtx = rightCanvas.getContext('2d');
+
     if (rightData) {
       const scaleRight = Math.min(1, MAX_PAGE_W / rightData.img.naturalWidth);
       rightW = Math.round(rightData.img.naturalWidth * scaleRight);
       rightH = Math.round(rightData.img.naturalHeight * scaleRight);
-      const rightCanvas = document.createElement('canvas');
       rightCanvas.width = rightW;
       rightCanvas.height = rightH;
-      const rightCtx = rightCanvas.getContext('2d');
       rightCtx.drawImage(rightData.img, 0, 0, rightW, rightH);
-      rightPageUrl = rightCanvas.toDataURL('image/jpeg', 0.84);
+    } else {
+      // Elegant blank matte backing for odd single page
+      rightCtx.fillStyle = '#14171c';
+      rightCtx.fillRect(0, 0, rightW, rightH);
     }
+    rightPageUrl = rightCanvas.toDataURL('image/jpeg', 0.84);
+
+    // Full Combined Spread Preview Canvas (Left page + Right page side by side)
+    const combinedW = leftW + rightW;
+    const combinedH = Math.max(leftH, rightH);
+    const spreadCanvas = document.createElement('canvas');
+    spreadCanvas.width = combinedW;
+    spreadCanvas.height = combinedH;
+    const sCtx = spreadCanvas.getContext('2d');
+    sCtx.fillStyle = '#14171c';
+    sCtx.fillRect(0, 0, combinedW, combinedH);
+    sCtx.drawImage(leftCanvas, 0, 0);
+    sCtx.drawImage(rightCanvas, leftW, 0);
+    const spreadPreviewUrl = spreadCanvas.toDataURL('image/jpeg', 0.84);
 
     // Thumbnail Preview (combining left + right)
     const thumbCanvas = document.createElement('canvas');
@@ -272,11 +292,11 @@ export function BulkSpreadUploader({ onSpreadsAdded, existingCount = 0 }) {
     tCtx.drawImage(leftData.img, 0, 0, 240, thumbCanvas.height);
     if (rightData) {
       tCtx.drawImage(rightData.img, 240, 0, 240, thumbCanvas.height);
+    } else {
+      tCtx.fillStyle = '#14171c';
+      tCtx.fillRect(240, 0, 240, thumbCanvas.height);
     }
     const thumbUrl = thumbCanvas.toDataURL('image/jpeg', 0.72);
-
-    const combinedW = leftW + rightW;
-    const combinedH = Math.max(leftH, rightH);
 
     return {
       id: spreadId,
@@ -285,7 +305,7 @@ export function BulkSpreadUploader({ onSpreadsAdded, existingCount = 0 }) {
       originalDimensions: { width: combinedW, height: combinedH },
       pageStart,
       pageEnd,
-      spreadPreview: leftPageUrl,
+      spreadPreview: spreadPreviewUrl,
       spreadThumbnail: thumbUrl,
       leftPage: { pageNumber: pageStart, preview: leftPageUrl, thumbnail: leftPageUrl },
       rightPage: {
@@ -316,19 +336,19 @@ export function BulkSpreadUploader({ onSpreadsAdded, existingCount = 0 }) {
         </span>
         <button
           type="button"
-          className={uploadMode === 'spread' ? 'btn-primary' : 'btn-secondary'}
-          onClick={() => setUploadMode('spread')}
-          style={{ padding: '6px 14px', fontSize: '0.82rem' }}
-        >
-          Double Spreads (1 image = 2 pages)
-        </button>
-        <button
-          type="button"
           className={uploadMode === 'single' ? 'btn-primary' : 'btn-secondary'}
           onClick={() => setUploadMode('single')}
           style={{ padding: '6px 14px', fontSize: '0.82rem' }}
         >
           Single Pages (1 image = 1 page)
+        </button>
+        <button
+          type="button"
+          className={uploadMode === 'spread' ? 'btn-primary' : 'btn-secondary'}
+          onClick={() => setUploadMode('spread')}
+          style={{ padding: '6px 14px', fontSize: '0.82rem' }}
+        >
+          Panoramic Spreads (1 image = 2 pages)
         </button>
       </div>
 
